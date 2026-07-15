@@ -1,0 +1,135 @@
+from flask import Flask, render_template_string, request, redirect
+import sqlite3
+
+app = Flask(__name__)
+
+# Create Database
+def init_db():
+    conn = sqlite3.connect("buspass.db")
+    cur = conn.cursor()
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS bus_passes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        age INTEGER,
+        route TEXT,
+        pass_type TEXT,
+        fare REAL
+    )
+    """)
+
+    conn.commit()
+    conn.close()
+
+init_db()
+
+# Home Page
+@app.route("/")
+def home():
+    return render_template_string("""
+
+    <h1>Cloud-Based Bus Pass System</h1>
+
+    <form method="POST" action="/apply">
+
+    Name:<br>
+    <input type="text" name="name" required><br><br>
+
+    Age:<br>
+    <input type="number" name="age" required><br><br>
+
+    Route:<br>
+    <input type="text" name="route" required><br><br>
+
+    Pass Type:<br>
+
+    <select name="pass_type">
+        <option>Daily</option>
+        <option>Weekly</option>
+        <option>Monthly</option>
+    </select><br><br>
+
+    <button type="submit">Apply Bus Pass</button>
+
+    </form>
+
+    <br>
+
+    <a href="/passes">View All Passes</a>
+
+    """)
+
+# Apply Bus Pass
+@app.route("/apply", methods=["POST"])
+def apply():
+
+    name = request.form["name"]
+    age = int(request.form["age"])
+    route = request.form["route"]
+    pass_type = request.form["pass_type"]
+
+    if pass_type == "Daily":
+        fare = 30
+    elif pass_type == "Weekly":
+        fare = 180
+    else:
+        fare = 600
+
+    conn = sqlite3.connect("buspass.db")
+    cur = conn.cursor()
+
+    cur.execute(
+        "INSERT INTO bus_passes(name,age,route,pass_type,fare) VALUES(?,?,?,?,?)",
+        (name, age, route, pass_type, fare)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect("/passes")
+
+# View Passes
+@app.route("/passes")
+def passes():
+
+    conn = sqlite3.connect("buspass.db")
+    cur = conn.cursor()
+
+    cur.execute("SELECT * FROM bus_passes")
+    data = cur.fetchall()
+
+    conn.close()
+
+    html = """
+    <h2>Issued Bus Passes</h2>
+
+    <table border="1" cellpadding="8">
+    <tr>
+    <th>ID</th>
+    <th>Name</th>
+    <th>Age</th>
+    <th>Route</th>
+    <th>Pass</th>
+    <th>Fare</th>
+    </tr>
+    """
+
+    for row in data:
+        html += f"""
+        <tr>
+        <td>{row[0]}</td>
+        <td>{row[1]}</td>
+        <td>{row[2]}</td>
+        <td>{row[3]}</td>
+        <td>{row[4]}</td>
+        <td>₹{row[5]}</td>
+        </tr>
+        """
+
+    html += "</table><br><a href='/'>Back</a>"
+
+    return html
+
+if __name__ == "__main__":
+    app.run(debug=True)
